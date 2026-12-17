@@ -1,0 +1,11 @@
+*.exe
+*.obj
+*.res
+*.pdb
+*.ini*
+*.dat
+*.tmp
+*.tmpdata
+/*.png
+/generated.ico
+.vs/

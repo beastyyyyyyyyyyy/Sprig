@@ -23,6 +23,8 @@ struct Config {
     bool single = false, autoBreak = true, autoFocus = false, sound = true, mini = true;
     int opacity = 55;
     bool lowPower = false;
+    bool celebrate = true;
+    bool cheer = true;
     bool samePlan(const Config &b) const {
         return single == b.single && std::equal(mins, mins + 4, b.mins);
     }
@@ -157,6 +159,8 @@ void loadPrefs() {
     c.autoBreak = pref(L"AutoBreak", 1) != 0;
     c.autoFocus = pref(L"AutoFocus", 0) != 0;
     c.sound = pref(L"Sound", 1) != 0;
+    c.cheer = pref(L"Cheer", c.sound) != 0;
+    c.celebrate = pref(L"Confetti", 1) != 0;
     c.lowPower = pref(L"LowPower", 0) != 0;
     c.mini = pref(L"Compact", 1) != 0;
     c.opacity = std::clamp(pref(L"Opacity", 55), 20, 100);
@@ -180,6 +184,8 @@ void save() {
     put(L"Compact", c.mini);
     put(L"Opacity", c.opacity);
     put(L"LowPower", c.lowPower);
+    put(L"Cheer", c.cheer);
+    put(L"Confetti", c.celebrate);
     put(L"Dock", anchored);
     put(L"X", position.x);
     put(L"Y", position.y);
@@ -295,7 +301,14 @@ enum Action {
     Plans,
     ReportQuick,
     LowPower,
-    Preset = 20
+    Extras,
+    Back,
+    AtSignIn,
+    OnStartMenu,
+    Celebrate,
+    Cheer,
+    Preview,
+    Preset = 30
 };
 #include "Study.h"
 #include "Compact.h"
@@ -426,7 +439,7 @@ void paintSettings(Graphics &g) {
         }
     }
     const wchar_t *options[] = {L"Start breaks automatically", L"Start focus sessions automatically",
-                                L"Play a chime", L"Compact widget"};
+                                L"Interval chime", L"Compact widget"};
     for (int i = 0; i < 4; i++) {
         Area a = area(Switch + i);
         bool on = enabled(Switch + i), checked = on && option(i);
@@ -607,8 +620,24 @@ void chime() {
     static Wave wave;
     PlaySoundW((LPCWSTR)&wave, nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
-void notifyDone() {
-    if (timer.cfg.sound)
+#include "Shortcuts.h"
+#include "Confetti.h"
+
+bool playCheer() {
+    return PlaySoundW(MAKEINTRESOURCEW(2), instance, SND_RESOURCE | SND_ASYNC | SND_NODEFAULT) != FALSE;
+}
+void celebrateFocus(bool preview = false) {
+    if (timer.cfg.celebrate || preview)
+        confetti::start();
+    if (timer.cfg.cheer && playCheer())
+        return;
+    if (timer.cfg.sound && !preview)
+        chime();
+}
+void notifyDone(Phase finished) {
+    if (finished == Focus)
+        celebrateFocus();
+    else if (timer.cfg.sound)
         chime();
     tray.uFlags = NIF_INFO;
     tray.dwInfoFlags = NIIF_NOSOUND;
@@ -624,9 +653,10 @@ void notifyDone() {
 void tick() {
     Tick now = GetTickCount64();
     account(now, localMs());
+    Phase finished = timer.phase;
     bool done = timer.update(now);
     if (done)
-        notifyDone();
+        notifyDone(finished);
     checkpoint(done);
     secondTick = !done;
     syncUI();
@@ -638,6 +668,7 @@ void action(int id) {
     auto now = GetTickCount64();
     account(now, localMs());
     checkpoint();
+    Phase finished = timer.phase;
     switch (id) {
     case Planner:
         if (planner) {
@@ -658,9 +689,12 @@ void action(int id) {
     case EndDay:
         endSession(true);
         return;
+    case Preview:
+        celebrateFocus(true);
+        return;
     case Start:
         if (timer.update(now))
-            notifyDone();
+            notifyDone(finished);
         else
             timer.toggle(now);
         break;
@@ -922,6 +956,10 @@ LRESULT CALLBACK widgetProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
     case WM_TIMER:
+        if (wp == confetti::timerId) {
+            confetti::frame();
+            return 0;
+        }
         if (wp == 1 && timer.running())
             tick();
         if (wp == 2)
@@ -1045,6 +1083,7 @@ LRESULT CALLBACK widgetProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         checkpoint();
         return TRUE;
     case WM_DESTROY:
+        confetti::stop();
         accountNow();
         checkpoint();
         closePlanner();
@@ -1082,8 +1121,13 @@ bool initWindows() {
 #if defined(BENCHMARK)
 #include "Benchmark.h"
 #elif !defined(TESTING)
-int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR args, int) {
     instance = module;
+    // The same opt-in shortcut actions are available for local deployments.
+    if (wcscmp(args, L"--add-to-start") == 0)
+        return shortcuts::set(shortcuts::Kind::Programs, true) ? 0 : 3;
+    if (wcscmp(args, L"--enable-startup") == 0)
+        return shortcuts::set(shortcuts::Kind::Startup, true) ? 0 : 3;
     HANDLE lock = CreateMutexW(nullptr, FALSE, L"Local\\SprigFocus.Timer.1");
     if (lock && GetLastError() == ERROR_ALREADY_EXISTS) {
         if (auto other = FindWindowW(ClassName, nullptr))

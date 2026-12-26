@@ -699,7 +699,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 } // namespace ui
 bool detailedClock() {
-    return (IsWindowVisible(widget) && !timer.minuteView()) || quick::handle ||
+    return (IsWindowVisible(widget) && !timer.minuteView()) || (quick::handle && !quick::options) ||
            (planner && !IsIconic(planner) && ui::tab == 0);
 }
 void updatePlanner() {
@@ -716,7 +716,7 @@ void updatePlanner() {
                    (!detailedClock() || timer.left / 1000 % 15 == 0))
             repaintPlanner();
     }
-    if (quick::handle) {
+    if (quick::handle && !quick::options) {
         if (!secondTick)
             quick::build();
         InvalidateRect(quick::handle, nullptr, FALSE);

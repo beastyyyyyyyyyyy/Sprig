@@ -6,9 +6,23 @@ A small, always-on-top Windows study timer. Start a focus session, plan exams an
 
 <img src="docs/timer.png" width="146" alt="Compact Sprig timer at 25 minutes">
 
-Open **Sprig.exe** and press play. Click the time to choose a subject, drag to reposition, or right-click for settings. The plant icon in the notification area hides or restores the widget. It starts paused and does not add itself to Windows startup.
+Open **Sprig.exe** and press play. Click the time to choose a subject, drag to reposition, or right-click for settings. The plant icon in the notification area hides or restores the widget. It opens paused. Opening at Windows sign-in is optional.
 
 ![A sample weekly study chart, subject breakdown and exam calendar](docs/report.png)
+
+## Startup, Start menu and celebrations
+
+Right-click the timer or tray icon and select **Startup & effects**.
+
+- **Open at sign-in** puts a Sprig shortcut in your Windows Startup folder. Sprig opens paused when you sign in. Other Windows accounts are unaffected.
+- **Start menu shortcut** adds Sprig to your personal Start menu. Search Start for **Sprig**, right-click it, then choose **Pin to Start**. Keep the executable in place. If you move it, switch the shortcuts off and back on from the new copy.
+- **Confetti on finish** shows a brief burst of paper when a focus interval or countdown finishes, including while the widget is hidden. The animation lets clicks through and releases its window and drawing buffer after about 1.6 seconds. Low power mode uses fewer particles and frames.
+- **Yay! sound** plays a short cheer on completion. With the cheer off, the interval chime takes over if enabled. Breaks only use the interval chime. For silence, switch both sounds off.
+- **Preview celebration** shows the animation and plays the cheer if enabled. Previewing does not alter the timer. Skipping or manually ending a session does not trigger a celebration.
+
+The shortcuts are optional and point to the copy of Sprig you used to create them. Turning either switch off removes only its Sprig shortcut. Sprig can also create the two links individually with `Sprig.exe --add-to-start` and `Sprig.exe --enable-startup`.
+
+<img src="docs/options.png" width="278" alt="Startup and celebration switches">
 
 ## Low power mode
 
@@ -72,6 +86,8 @@ Adjust each duration from 1 to 180 minutes and rounds from 1 to 8. Select Timer 
 Use an x64 Visual Studio 2022 developer command prompt with the MSVC C++ tools and Windows SDK. Run build.cmd. The script can also initialize the default Visual Studio 2022 Build Tools environment. No packages are needed.
 
 Run build.cmd test to verify the timer state machine, controls and alpha channel and create a test icon and preview files. Run Check.exe gui afterward for a brief desktop test using a separate settings file. This test requires an interactive desktop with Explorer running.
+
+The bundled Yay! cheer was generated with OpenAI Sound and converted to mono PCM for offline playback.
 
 ## Performance checks
 
